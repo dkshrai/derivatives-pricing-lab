@@ -1,85 +1,41 @@
-# Derivatives Pricing Lab (C++17)
+# Derivatives Pricing Lab
 
-An educational quantitative-finance prototype that compares analytical Black–Scholes–Merton prices for European vanilla calls and puts with an independently calculated Monte Carlo estimate, computes first- and second-order sensitivities, and exports a reproducible risk scenario table.
+A C++17 exercise comparing European option prices calculated with Black–Scholes–Merton against a Monte Carlo simulation. It also reports Greeks and the effect of changing spot price, volatility, interest rate or time to maturity.
 
-No live market data, real orders, trading recommendations, or brokerage connection. All inputs are synthetic examples.
+## Run it
 
-## Run locally
-
-Prerequisites: a standards-compatible C++17 compiler and GNU Make. No third-party libraries.
+A C++17 compiler and GNU Make are enough. No third-party libraries or market feeds.
 
 ```sh
 make test
 ./build/derivatives-lab --pairs 100000 --seed 42 --out reports/scenarios.csv
 ```
 
-Optional CMake route:
+CMake configuration is included as an alternative; the GNU Make route and GitHub Actions workflow were verified.
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-```
+## Sample result
 
-The Make route was verified locally. CMake build instructions and hosted CI are included; neither was verified locally because CMake is not installed in the test environment.
+Using S = K = 100, r = 5%, dividend yield = 2%, volatility = 20%, maturity = 1 year and 100,000 antithetic pairs:
 
-## Pricing model
-
-Assume risk-neutral geometric Brownian motion, a constant continuous risk-free interest rate r, constant continuous dividend yield q and constant volatility σ. European exercise is only at maturity T. The analytical formula uses:
-
-```text
-d1 = [ln(S/K) + (r - q + σ²/2) T] / (σ sqrt(T))
-d2 = d1 - σ sqrt(T)
-call = S exp(-qT) N(d1) - K exp(-rT) N(d2)
-put  = K exp(-rT) N(-d2) - S exp(-qT) N(-d1)
-```
-
-The simulation discounts the expected terminal payoff under the same assumptions using independent standard normal draws and antithetic pairs Z and −Z. It computes mean and variance with Welford's streaming algorithm, so simulated paths need not be stored. Its reported 95% confidence interval uses the standard error of **pair averages**, not the incorrectly assumed independence of two paths in each pair. The random seed is fixed; exact streams may differ between standard-library implementations of the normal distribution.
-
-Analytical price sensitivities include delta (∂price/∂S), gamma (∂²price/∂S²), vega (∂price/∂σ), theta (negative derivative with respect to time-to-maturity) and rho (∂price/∂r). The CSV scales vega and rho to a one-percentage-point change and theta to a single 365-day calendar day; the C++ API returns raw annual/decimal units.
-
-## Reproduced synthetic results
-
-For S=K=100, r=5%, q=2%, σ=20%, T=1 year, 100,000 antithetic pairs and seed 42:
-
-| Instrument | Black–Scholes price | Monte Carlo price | MC 95% CI |
-|---|---:|---:|---:|
+| | Analytical price | Monte Carlo | 95% MC interval |
+| --- | ---: | ---: | ---: |
 | Call | 9.227006 | 9.240241 | [9.195063, 9.285420] |
 | Put | 6.330081 | 6.338739 | [6.309668, 6.367810] |
 
-The analytical price falls within the simulated 95% confidence interval in these two seeded examples. This is evidence for these synthetic runs, not a guarantee of interval coverage in every run.
+Both analytical values fall within the intervals in these seeded runs. A +10% spot change increases the base call value by 6.734290, whereas a −10% move decreases it by 4.867148. The difference is an example of convexity.
 
-For the base call, a +10% spot move changes the analytical price by +6.734290; a −10% spot move changes it by −4.867148. The asymmetric response demonstrates convexity. A +5-point volatility shift raises value by +1.896756. See [full scenario data](reports/scenarios.csv).
+See the [eight generated scenarios](reports/scenarios.csv) for the prices and Greeks.
 
-## Validation
+## Implementation
 
-- 43 C++ pricing checks pass locally with GCC and C++17.
-- Standard no-dividend call/put reference values and put–call parity.
-- Central finite differences agree with the analytical Greeks for calls and puts, with and without dividends.
-- Positive gamma/vega, delta signs, spot/volatility monotonicity.
-- Reproducible seeded simulation in the same compiled implementation; its estimate is tested against the analytical value within four estimated standard errors.
-- Reject non-finite values, nonpositive spot/strike/maturity/volatility and insufficient number of simulated pairs.
-- Command-line integration generates eight scenarios with the expected row count and rejects invalid arguments.
+[src/pricing.cpp](src/pricing.cpp) prices vanilla calls and puts under risk-neutral geometric Brownian motion with constant rate, dividend yield and volatility. It calculates delta, gamma, vega, theta and rho. Monte Carlo uses antithetic normal draws and Welford's streaming variance; each confidence interval is based on the standard error of the pair averages, not the individual paths.
 
-## Limitations / next experiments
+The [43 numerical checks](tests/test_pricing.cpp) cover reference prices, put–call parity, finite-difference Greeks, spot/volatility monotonicity, invalid inputs and seeded simulation. The Make integration test also checks that the CLI generates eight scenarios and rejects too few pairs. Local tests and the initial hosted CI run passed.
 
-The model does not cover American exercise, jumps, stochastic volatility, default risk, dynamic hedging, transaction costs, term structures, calibration, or market microstructure. Positive volatility and maturity are required. It prices one synthetic option at a time; the scenario output is not a portfolio risk metric such as VaR. Error bars are approximate normal intervals for the sample mean. Common random numbers across scenarios improve comparisons but the output does not compute a confidence interval for scenario differences.
+The CSV reports vega and rho per percentage point, theta per calendar day, and the price change from the base scenario. C++ functions return raw units. Exact seeded Monte Carlo streams may vary across standard-library implementations.
 
-Potential extensions: numerical stability across near-zero maturities, binomial trees, variance-reduced sensitivities, convergence charts with several independent seeds, and validation against licensed historical market data.
+## Limits and next experiments
 
-## Interview walkthrough
+Synthetic examples only: this demonstrates pricing and numerical validation, not an investment or trading strategy. There is no live market data, American exercise, volatility calibration, transaction cost or portfolio-level risk model. The approximate confidence intervals are not guaranteed for every run.
 
-1. Derive the discounted terminal payoff and why risk-neutral drift is r−q.
-2. Explain why the call/put parity check is independent of a pricing table.
-3. Trace antithetic pairs and why standard error uses the number of pairs.
-4. Demonstrate central finite differences for delta/vega and interpret gamma.
-5. Run spot and volatility stresses; explain how nonlinear repricing differs from the first-order Greek approximation.
-6. Distinguish a model-validation test from a live investment decision. This prototype is for learning only.
-
-## Files
-
-- `include/pricing.hpp` and `src/pricing.cpp`: validated pricing, Greeks, Monte Carlo.
-- `src/main.cpp`: command-line scenario generator.
-- `tests/test_pricing.cpp`: numerical checks.
-- `reports/scenarios.csv`: seeded example output.
-- `Makefile`, `CMakeLists.txt`, and GitHub Actions workflow: build/test entry points.
+A useful next experiment is a convergence study using several independent seeds and increasing path counts, followed by a binomial-tree comparison.
