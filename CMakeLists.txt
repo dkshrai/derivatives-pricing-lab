@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.16)
+project(derivatives_pricing_lab LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(pricing src/pricing.cpp)
+target_include_directories(pricing PUBLIC include)
+target_compile_options(pricing PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra;-Wpedantic>)
+
+add_executable(derivatives-lab src/main.cpp)
+target_link_libraries(derivatives-lab PRIVATE pricing)
+add_executable(pricing-tests tests/test_pricing.cpp)
+target_link_libraries(pricing-tests PRIVATE pricing)
+
+enable_testing()
+add_test(NAME pricing-checks COMMAND pricing-tests)
+add_test(NAME cli-report COMMAND derivatives-lab --pairs 1000 --seed 42 --out ${CMAKE_CURRENT_BINARY_DIR}/scenario-test.csv)
+add_test(NAME cli-invalid-pairs COMMAND derivatives-lab --pairs 1)
+set_tests_properties(cli-invalid-pairs PROPERTIES WILL_FAIL TRUE)

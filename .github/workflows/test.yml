@@ -1,0 +1,9 @@
+name: C++ pricing lab CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test
+      - run: ./build/derivatives-lab --pairs 100000 --seed 42 --out scenario.csv
