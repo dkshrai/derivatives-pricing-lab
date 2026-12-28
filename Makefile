@@ -19,6 +19,7 @@ test: all
 	./build/derivatives-lab --pairs 1000 --seed 42 --out build/scenario-test.csv
 	test "$$(wc -l < build/scenario-test.csv)" -eq 9
 	! ./build/derivatives-lab --pairs 1
+	@if test -c /dev/full; then ! ./build/derivatives-lab --pairs 2 --out /dev/full; fi
 
 clean:
 	rm -rf build

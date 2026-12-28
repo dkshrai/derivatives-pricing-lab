@@ -86,6 +86,8 @@ int main(int argc, char** argv) {
             std::ofstream file(path);
             if (!file) throw std::runtime_error("could not open output file: " + path);
             run(file, pairs, seed);
+            // Closing flushes buffered data and exposes late I/O failures.
+            file.close();
             if (!file) throw std::runtime_error("write failed: " + path);
             std::cout << "Wrote eight synthetic scenarios to " << path << '\n';
         }
